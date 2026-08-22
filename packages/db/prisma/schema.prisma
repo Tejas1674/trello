@@ -1,0 +1,129 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String @id @default(uuid())
+  email        String @unique
+  password     String
+  description  String?
+  profilePhoto String?
+
+  membership Membership[]
+  invitation Invitation[]    @relation("InvitationInviter")
+  assignees  IssueAssignee[]
+  comments   Comments[]
+}
+
+model Invitation {
+  id        String           @id @default(uuid())
+  email     String
+  orgId     String
+  org       Organization     @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  role      Role             @default(member)
+  invitedBy String
+  inviter   User             @relation("InvitationInviter", fields: [invitedBy], references: [id], onDelete: Cascade)
+  status    InvitationStatus @default(PENDING)
+  createdAt DateTime         @default(now())
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+model Organization {
+  id          String @id @default(uuid())
+  name        String
+  description String
+
+  membership Membership[]
+  board      Board[]
+  invitation Invitation[]
+}
+
+enum Role {
+  member
+  admin
+}
+
+model Membership {
+  id           String       @id @default(uuid())
+  userId       String
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  orgId        String
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  role         Role
+
+  @@unique([userId, orgId])
+}
+
+model Board {
+  id    String @id @default(uuid())
+  title String
+  orgId String
+
+  organization Organization @relation(fields: [orgId], references: [id], onDelete: Cascade)
+  section      Section[]
+  issue        Issue[]
+
+  @@map("boards")
+}
+
+model Section {
+  id      String @id @default(uuid())
+  title   String
+  boardId String
+
+  board Board   @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  issue Issue[]
+}
+
+model Issue {
+  id          String   @id @default(uuid())
+  title       String
+  description String
+  boardId     String
+  board       Board    @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  sectionId   String?
+  section     Section? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+
+  comments  Comments[]
+  assignees IssueAssignee[]
+}
+
+// Join table for User <-> Issue (many:many) — who is assigned to a card
+model IssueAssignee {
+  id      String @id @default(uuid())
+  userId  String
+  issueId String
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, issueId])
+}
+
+model Comments {
+  id      String @id @default(uuid())
+  comment String
+
+  issueId String
+  issue   Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+
+  userId String?
+  user   User?   @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+}
